@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en" ng-app="charityApp">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Charity Hub - Charity Events Platform</title>
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="https://ajax.googleapis.com/ajax/libs/angularjs/1.8.2/angular.min.js"></script>
+  <script src="https://ajax.googleapis.com/ajax/libs/angularjs/1.8.2/angular-route.min.js"></script>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container">
+      <a href="#!/" class="logo">
+        <div class="logo-icon">🏥</div>
+        <span>Charity Hub</span>
+      </a>
+      <ul class="nav-menu">
+        <li><a class="nav-link" href="#!/">Home</a></li>
+        <li><a class="nav-link" href="#!/search">Search Events</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <div ng-view></div>
+
+  <footer class="container footer">
+    <p>&copy; 2025 Charity Hub - Charity Events Platform</p>
+  </footer>
+
+  <!-- AngularJS Application -->
+  <script>
+    // Charity Events Platform AngularJS Application
+    angular.module('charityApp', ['ngRoute'])
+      .config(['$routeProvider', function($routeProvider) {
+        $routeProvider
+          .when('/', {
+            template: `
+              <header class="hero container">
+                <h1>Welcome to Charity Hub</h1>
+                <p class="muted">We connect charitable organizations with caring people. Explore events, learn about causes, make an impact.</p>
+                <div class="hero-actions">
+                  <a href="#!/search" class="btn btn-primary">Search Events</a>
+                  <a href="#!/" class="btn btn-secondary">View All Events</a>
+                </div>
+              </header>
+
+              <section class="container">
+                <div class="section-header">
+                  <h2>Active and Upcoming Events</h2>
+                  <p class="muted">Discover meaningful charity events in your community</p>
+                </div>
+                
+                <div ng-if="loading" class="loading">
+                  <div class="loading-spinner"></div>
+                  <p>Loading events...</p>
+                </div>
+                
+                <div ng-if="error" class="alert">
+                  <strong>Error:</strong> {{ error }}
+                  <button ng-click="loadEvents()" class="btn btn-small">Retry</button>
+                </div>
+                
+                <div ng-if="!loading && !error && events.length > 0" id="home-events" class="grid">
+                  <article ng-repeat="event in events" class="card">
+                    <img ng-src="{{ event.image_url || 'https://picsum.photos/seed/ch/' + $index + '/600/400' }}" alt="Event image">
+                    <div class="p">
+                      <div class="row" style="justify-content:space-between;">
+                        <strong>{{ event.name }}</strong>
+                        <span ng-if="isPast(event.event_date)" class="badge muted">Past</span>
+                        <span ng-if="!isPast(event.event_date)" class="badge">Upcoming</span>
+                      </div>
+                      <div class="muted">{{ event.category || 'Uncategorized' }} · {{ event.city || event.location || '' }}</div>
+                      <div class="muted">{{ formatDateTime(event.event_date, event.event_time) }}</div>
+                      <div class="row" style="justify-content:space-between; margin-top:.5rem;">
+                        <span ng-if="event.ticket_price > 0">Price {{ formatMoney(event.ticket_price) }}</span>
+                        <span ng-if="event.ticket_price == 0">Free</span>
+                        <a class="btn" href="#!/event/{{ event.id }}">View Details</a>
+                      </div>
+                    </div>
+                  </article>
+                </div>
+                
+                <div ng-if="!loading && !error && events.length === 0" class="no-events">
+                  <h3>No Events Available</h3>
+                  <p>There are currently no active events. Please check back later or <a href="#!/search">search past events</a>.</p>
+                </div>
+                
+                <div class="info-note">
+                  <p><strong>Note:</strong> Events marked as <span class="badge badge-past">Past</span> have already occurred; suspended events are not displayed.</p>
+                </div>
+              </section>
+            `,
+            controller: 'HomeController'
+          })
+          .when('/search', {
+            template: `
+              <div class="container">
+                <header class="search-header">
+                  <h1>Search Charity Events</h1>
+                  <p class="muted">Find events that match your interests and location</p>
+                </header>
+
+                <div class="search-filters">
+                  <form ng-submit="searchEvents()">
+                    <div class="filter-section">
+                      <h3>Basic Search</h3>
+                      <div class="filter-row">
+                        <div class="filter-group">
+                          <label for="search-query">🔍 Search Events</label>
+                          <input type="text" id="search-query" ng-model="filters.q" 
+                                 placeholder="Event name, description or keywords...">
+                        </div>
+                        
+                        <div class="filter-group">
+                          <label for="search-location">📍 Location</label>
+                          <input type="text" id="search-location" ng-model="filters.location" 
+                                 placeholder="City, state or postcode...">
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="filter-actions">
+                      <button type="submit" class="btn btn-primary" ng-disabled="loading">
+                        <span ng-if="loading">🔍 Searching...</span>
+                        <span ng-if="!loading">🔍 Search Events</span>
+                      </button>
+                      <button type="button" class="btn btn-secondary" ng-click="clearFilters()">
+                        🗑️ Clear Filters
+                      </button>
+                    </div>
+                  </form>
+                </div>
+
+                <div ng-if="error" class="alert">
+                  {{ error }}
+                </div>
+
+                <div ng-if="loading" class="loading">
+                  <p>Searching events...</p>
+                </div>
+
+                <div ng-if="!loading && events.length > 0" class="search-results">
+                  <h2>Search Results (Found {{ events.length }} events)</h2>
+                  <div class="grid">
+                    <article ng-repeat="event in events" class="card">
+                      <img ng-src="{{ event.image_url || 'https://picsum.photos/seed/ch/' + $index + '/600/400' }}" alt="Event image">
+                      <div class="p">
+                        <div class="row" style="justify-content:space-between;">
+                          <strong>{{ event.name }}</strong>
+                          <span ng-if="isPast(event.event_date)" class="badge muted">Past</span>
+                          <span ng-if="!isPast(event.event_date)" class="badge">Upcoming</span>
+                        </div>
+                        <div class="muted">{{ event.category || '' }} · {{ event.city || event.location || '' }}</div>
+                        <div class="muted">{{ formatDateTime(event.event_date, event.event_time) }}</div>
+                        <div class="row" style="justify-content:space-between; margin-top:.5rem;">
+                          <span ng-if="event.ticket_price > 0">Price {{ formatMoney(event.ticket_price) }}</span>
+                          <span ng-if="event.ticket_price == 0">Free</span>
+                          <a class="btn" href="#!/event/{{ event.id }}">View Details</a>
+                        </div>
+                      </div>
+                    </article>
+                  </div>
+                </div>
+
+                <div ng-if="!loading && events.length === 0 && (filters.q || filters.location)" class="no-results">
+                  <h2>No Events Found</h2>
+                  <p>Try adjusting your search criteria or clear filters to view all events.</p>
+                </div>
+              </div>
+            `,
+            controller: 'SearchController'
+          })
+          .when('/event/:id', {
+            template: `
+              <div ng-if="loading" class="loading">
+                <p>Loading event details...</p>
+              </div>
+
+              <div ng-if="error" class="alert">
+                {{ error }}
+              </div>
+
+              <div ng-if="!loading && !error && event" class="container">
+                <div class="event-detail">
+                  <div class="event-header">
+                    <h1>{{ event.name }}</h1>
+                    <div class="event-meta">
+                      <span ng-if="isPast(event.event_date)" class="badge muted">Past Event</span>
+                      <span ng-if="!isPast(event.event_date)" class="badge">Upcoming</span>
+                      <span class="badge">{{ event.category }}</span>
+                    </div>
+                  </div>
+
+                  <div class="event-content">
+                    <div class="event-image">
+                      <img ng-src="{{ event.image_url || 'https://picsum.photos/seed/event' + event.id + '/800/400' }}" alt="{{ event.name }}">
+                    </div>
+
+                    <div class="event-info">
+                      <div class="info-section">
+                        <h3>Event Details</h3>
+                        <p><strong>Date & Time:</strong> {{ formatDateTime(event.event_date, event.event_time) }}</p>
+                        <p><strong>Location:</strong> {{ event.location }}</p>
+                        <p ng-if="event.address"><strong>Address:</strong> {{ event.address }}</p>
+                        <p ng-if="event.city"><strong>City:</strong> {{ event.city }}, {{ event.state }} {{ event.postcode }}</p>
+                        <p><strong>Organization:</strong> {{ event.organisation }}</p>
+                      </div>
+
+                      <div class="info-section">
+                        <h3>Ticket Information</h3>
+                        <p ng-if="event.ticket_price > 0"><strong>Price:</strong> {{ formatMoney(event.ticket_price) }} per ticket</p>
+                        <p ng-if="event.ticket_price == 0"><strong>Price:</strong> Free event</p>
+                        <p><strong>Goal Amount:</strong> {{ formatMoney(event.goal_amount) }}</p>
+                        <p><strong>Raised Amount:</strong> {{ formatMoney(event.raised_amount) }}</p>
+                      </div>
+
+                      <div class="info-section">
+                        <h3>Description</h3>
+                        <p class="short-desc">{{ event.short_description }}</p>
+                        <p ng-if="event.full_description">{{ event.full_description }}</p>
+                      </div>
+
+                      <div class="action-buttons">
+                        <a ng-if="!isPast(event.event_date)" class="btn btn-primary" href="#!/register/{{ event.id }}">Register Now</a>
+                        <a class="btn btn-secondary" href="#!/">Back to Home</a>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="registrations-section" ng-if="registrations.length > 0">
+                    <h3>Event Registrations</h3>
+                    <p class="muted">Showing {{ registrations.length }} registrations for this event, sorted by latest date</p>
+                    <div class="registrations-stats">
+                      <div class="stat-item">
+                        <span class="stat-number">{{ registrations.length }}</span>
+                        <span class="stat-label">Total Registrations</span>
+                      </div>
+                      <div class="stat-item">
+                        <span class="stat-number">{{ getTotalTickets() }}</span>
+                        <span class="stat-label">Total Tickets</span>
+                      </div>
+                      <div class="stat-item" ng-if="event.ticket_price > 0">
+                        <span class="stat-number">{{ formatMoney(getTotalRevenue()) }}</span>
+                        <span class="stat-label">Total Revenue</span>
+                      </div>
+                    </div>
+                    <div class="registrations-list">
+                      <div ng-repeat="reg in registrations" class="registration-item">
+                        <div class="reg-avatar">
+                          <span class="avatar">{{ reg.full_name.charAt(0).toUpperCase() }}</span>
+                        </div>
+                        <div class="reg-info">
+                          <div class="reg-header">
+                            <strong>{{ reg.full_name }}</strong>
+                            <span class="reg-date">{{ formatDateTime(reg.registration_date, '') }}</span>
+                          </div>
+                          <div class="reg-details">
+                            <span class="ticket-count">{{ reg.num_tickets }} ticket(s)</span>
+                            <span ng-if="reg.email" class="contact-info">📧 {{ reg.email }}</span>
+                            <span ng-if="reg.phone" class="contact-info">📞 {{ reg.phone }}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div class="registrations-section" ng-if="registrations.length === 0">
+                    <h3>Event Registrations</h3>
+                    <div class="no-registrations">
+                      <p>No registrations for this event yet.</p>
+                      <p ng-if="!isPast(event.event_date)" class="muted">Be the first to register!</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `,
+            controller: 'EventController'
+          })
+          .when('/register/:id', {
+            template: `
+              <div ng-if="loading" class="loading">
+                <p>Loading event details...</p>
+              </div>
+
+              <div ng-if="error" class="alert">
+                {{ error }}
+              </div>
+
+              <div ng-if="success" class="success">
+                <h2>Registration Successful!</h2>
+                <p>Thank you for registering for {{ event.name }}. You will be redirected to the event page shortly.</p>
+              </div>
+
+              <div ng-if="!loading && !error && !success && event" class="container">
+                <div class="registration-page">
+                  <div class="page-header">
+                    <h1>Register for Event</h1>
+                    <p class="muted">Complete your registration for this charity event</p>
+                  </div>
+
+                  <div class="registration-layout">
+                    <div class="event-summary">
+                      <h2>Event Details</h2>
+                      <div class="event-card">
+                        <div class="event-image">
+                          <img ng-src="{{ event.image_url || 'https://picsum.photos/seed/event' + event.id + '/400/200' }}" alt="{{ event.name }}">
+                        </div>
+                        <div class="event-details">
+                          <h3>{{ event.name }}</h3>
+                          <div class="detail-item">
+                            <span class="label">📅 Date & Time:</span>
+                            <span class="value">{{ formatDateTime(event.event_date, event.event_time) }}</span>
+                          </div>
+                          <div class="detail-item">
+                            <span class="label">📍 Location:</span>
+                            <span class="value">{{ event.location }}</span>
+                          </div>
+                          <div class="detail-item">
+                            <span class="label">🏷️ Category:</span>
+                            <span class="value">{{ event.category }}</span>
+                          </div>
+                          <div class="detail-item">
+                            <span class="label">💰 Price:</span>
+                            <span class="value" ng-if="event.ticket_price > 0">{{ formatMoney(event.ticket_price) }} per ticket</span>
+                            <span class="value free" ng-if="event.ticket_price == 0">Free event</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="registration-form">
+                      <h2>Registration Information</h2>
+                      <form name="registrationForm" ng-submit="submitRegistration()" novalidate>
+                        <div class="form-section">
+                          <h3>Personal Information</h3>
+                          <div class="form-group">
+                            <label for="full_name">Full Name *</label>
+                            <input type="text" id="full_name" name="full_name" ng-model="registration.full_name" 
+                                   placeholder="Enter your full name" required>
+                          </div>
+
+                          <div class="form-group">
+                            <label for="email">Email Address *</label>
+                            <input type="email" id="email" name="email" ng-model="registration.email" 
+                                   placeholder="Enter your email address" required>
+                          </div>
+
+                          <div class="form-group">
+                            <label for="phone">Phone Number</label>
+                            <input type="tel" id="phone" name="phone" ng-model="registration.phone" 
+                                   placeholder="Enter your phone number (optional)">
+                          </div>
+                        </div>
+
+                        <div class="form-section">
+                          <h3>Ticket Selection</h3>
+                          <div class="form-group">
+                            <label for="num_tickets">Number of Tickets *</label>
+                            <input type="number" id="num_tickets" name="num_tickets" ng-model="registration.num_tickets" 
+                                   min="1" max="10" placeholder="1" required>
+                            <small class="help-text">Maximum 10 tickets per registration</small>
+                          </div>
+                        </div>
+
+                        <div class="cost-summary" ng-if="event.ticket_price > 0">
+                          <h3>Cost Summary</h3>
+                          <div class="cost-breakdown">
+                            <div class="cost-line">
+                              <span>{{ registration.num_tickets || 0 }} ticket(s) × {{ formatMoney(event.ticket_price) }}</span>
+                              <span>{{ formatMoney(calculateTotal()) }}</span>
+                            </div>
+                            <div class="cost-total">
+                              <strong>Total: {{ formatMoney(calculateTotal()) }}</strong>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div class="form-actions">
+                          <button type="submit" class="btn btn-primary btn-large" ng-disabled="submitting">
+                            <span ng-if="submitting">Processing Registration...</span>
+                            <span ng-if="!submitting">Complete Registration</span>
+                          </button>
+                          <a href="#!/event/{{ event.id }}" class="btn btn-secondary">Cancel</a>
+                        </div>
+                      </form>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `,
+            controller: 'RegisterController'
+          })
+          .otherwise({
+            redirectTo: '/'
+          });
+      }])
+      .constant('API_BASE', 'http://localhost:3000/api')
+      .service('ApiService', ['$http', 'API_BASE', function($http, API_BASE) {
+        
+        // Format currency
+        this.formatMoney = function(amount) {
+          return new Intl.NumberFormat('en-AU', {
+            style: 'currency',
+            currency: 'AUD'
+          }).format(amount || 0);
+        };
+
+        // Check if date is past
+        this.isPast = function(dateStr) {
+          const today = new Date();
+          today.setHours(0, 0, 0, 0);
+          const eventDate = new Date(dateStr);
+          return eventDate < today;
+        };
+
+        // Format date and time
+        this.formatDateTime = function(dateStr, timeStr) {
+          const dateOnly = dateStr.split('T')[0];
+          const [year, month, day] = dateOnly.split('-').map(Number);
+          const [hour, minute, second] = (timeStr || "00:00:00").split(":").map(Number);
+          const date = new Date(year, month - 1, day, hour, minute, second);
+          return date.toLocaleString('en-AU');
+        };
+
+        // Get home page events
+        this.getHomeEvents = function() {
+          return $http.get(API_BASE + '/events/home')
+            .then(function(response) {
+              return response.data.data;
+            })
+            .catch(function(error) {
+              console.error('Failed to get home events:', error);
+              throw error;
+            });
+        };
+
+        // Get all events (with filters)
+        this.getEvents = function(filters) {
+          return $http.get(API_BASE + '/events', { params: filters })
+            .then(function(response) {
+              return response.data.data;
+            });
+        };
+
+        // Get single event (with registrations)
+        this.getEvent = function(id) {
+          return $http.get(API_BASE + '/events/' + id)
+            .then(function(response) {
+              return response.data.data;
+            });
+        };
+
+        // Get categories
+        this.getCategories = function() {
+          return $http.get(API_BASE + '/categories')
+            .then(function(response) {
+              return response.data.data;
+            });
+        };
+
+        // Register for event
+        this.registerForEvent = function(eventId, registrationData) {
+          return $http.post(API_BASE + '/register', {
+            event_id: eventId,
+            full_name: registrationData.full_name,
+            email: registrationData.email,
+            phone: registrationData.phone,
+            num_tickets: registrationData.num_tickets
+          })
+            .then(function(response) {
+              return response.data;
+            });
+        };
+
+        // Get event registrations
+        this.getEventRegistrations = function(eventId) {
+          return $http.get(API_BASE + '/register/event/' + eventId)
+            .then(function(response) {
+              return response.data.data;
+            });
+        };
+      }])
+      .controller('HomeController', ['$scope', 'ApiService', function($scope, ApiService) {
+        $scope.events = [];
+        $scope.loading = true;
+        $scope.error = null;
+
+        // Load home page events
+        $scope.loadEvents = function() {
+          $scope.loading = true;
+          $scope.error = null;
+          
+          ApiService.getHomeEvents()
+            .then(function(events) {
+              $scope.events = events;
+              $scope.loading = false;
+            })
+            .catch(function(error) {
+              console.error('Failed to load events:', error);
+              $scope.error = 'Failed to load events. Please check if API server is running.';
+              $scope.loading = false;
+            });
+        };
+
+        // Template helper functions
+        $scope.formatMoney = ApiService.formatMoney;
+        $scope.isPast = ApiService.isPast;
+        $scope.formatDateTime = ApiService.formatDateTime;
+
+        // Initialize
+        $scope.loadEvents();
+      }])
+      .controller('EventController', ['$scope', '$routeParams', 'ApiService', function($scope, $routeParams, ApiService) {
+        $scope.event = null;
+        $scope.registrations = [];
+        $scope.loading = true;
+        $scope.error = null;
+
+        // Load event details
+        $scope.loadEvent = function() {
+          $scope.loading = true;
+          $scope.error = null;
+          
+          ApiService.getEvent($routeParams.id)
+            .then(function(event) {
+              $scope.event = event;
+              $scope.registrations = event.registrations || [];
+              $scope.loading = false;
+            })
+            .catch(function(error) {
+              $scope.error = 'Failed to load event: ' + (error.data ? error.data.message : error.message);
+              $scope.loading = false;
+            });
+        };
+
+        // 模板辅助函数
+        $scope.formatMoney = ApiService.formatMoney;
+        $scope.isPast = ApiService.isPast;
+        $scope.formatDateTime = ApiService.formatDateTime;
+
+        // 计算总票数
+        $scope.getTotalTickets = function() {
+          if (!$scope.registrations) return 0;
+          return $scope.registrations.reduce(function(total, reg) {
+            return total + (reg.num_tickets || 0);
+          }, 0);
+        };
+
+        // 计算总收入
+        $scope.getTotalRevenue = function() {
+          if (!$scope.registrations || !$scope.event) return 0;
+          return $scope.registrations.reduce(function(total, reg) {
+            return total + ((reg.num_tickets || 0) * ($scope.event.ticket_price || 0));
+          }, 0);
+        };
+
+        // 初始化
+        $scope.loadEvent();
+      }])
+      .controller('RegisterController', ['$scope', '$routeParams', '$location', 'ApiService', function($scope, $routeParams, $location, ApiService) {
+        $scope.event = null;
+        $scope.registration = {
+          full_name: '',
+          email: '',
+          phone: '',
+          num_tickets: 1
+        };
+        $scope.loading = true;
+        $scope.submitting = false;
+        $scope.error = null;
+        $scope.success = false;
+
+        // Load event details
+        $scope.loadEvent = function() {
+          $scope.loading = true;
+          $scope.error = null;
+          
+          ApiService.getEvent($routeParams.id)
+            .then(function(event) {
+              $scope.event = event;
+              $scope.loading = false;
+            })
+            .catch(function(error) {
+              $scope.error = 'Failed to load event: ' + (error.data ? error.data.message : error.message);
+              $scope.loading = false;
+            });
+        };
+
+        // Submit registration
+        $scope.submitRegistration = function() {
+          // Basic validation
+          if (!$scope.registration.full_name || !$scope.registration.email || !$scope.registration.num_tickets) {
+            $scope.error = 'Please fill in all required fields correctly.';
+            return;
+          }
+
+          // Email validation
+          const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+          if (!emailRegex.test($scope.registration.email)) {
+            $scope.error = 'Please enter a valid email address.';
+            return;
+          }
+
+          // Ticket number validation
+          if ($scope.registration.num_tickets < 1 || $scope.registration.num_tickets > 10) {
+            $scope.error = 'Please enter a valid number of tickets (1-10).';
+            return;
+          }
+
+          $scope.submitting = true;
+          $scope.error = null;
+
+          ApiService.registerForEvent($routeParams.id, $scope.registration)
+            .then(function(response) {
+              $scope.success = true;
+              $scope.submitting = false;
+              // Redirect to event page after 3 seconds
+              setTimeout(function() {
+                $location.path('/event/' + $routeParams.id);
+              }, 3000);
+            })
+            .catch(function(error) {
+              $scope.error = 'Registration failed: ' + (error.data ? error.data.message : error.message);
+              $scope.submitting = false;
+            });
+        };
+
+        // 模板辅助函数
+        $scope.formatMoney = ApiService.formatMoney;
+        $scope.isPast = ApiService.isPast;
+        $scope.formatDateTime = ApiService.formatDateTime;
+
+        // 计算总费用
+        $scope.calculateTotal = function() {
+          if ($scope.event && $scope.registration.num_tickets) {
+            return $scope.event.ticket_price * $scope.registration.num_tickets;
+          }
+          return 0;
+        };
+
+        // 初始化
+        $scope.loadEvent();
+      }])
+      .controller('SearchController', ['$scope', 'ApiService', function($scope, ApiService) {
+        $scope.events = [];
+        $scope.categories = [];
+        $scope.filters = {
+          q: '',
+          location: '',
+          category_id: '',
+          date_from: '',
+          date_to: '',
+          status: 'active'
+        };
+        $scope.loading = false;
+        $scope.error = null;
+
+        // Load categories for filter dropdown
+        $scope.loadCategories = function() {
+          ApiService.getCategories()
+            .then(function(categories) {
+              $scope.categories = categories;
+            })
+            .catch(function(error) {
+              console.error('Failed to load categories:', error);
+            });
+        };
+
+        // Search events
+        $scope.searchEvents = function() {
+          $scope.loading = true;
+          $scope.error = null;
+          
+          // Remove empty filters
+          const cleanFilters = {};
+          Object.keys($scope.filters).forEach(function(key) {
+            if ($scope.filters[key] && $scope.filters[key] !== '') {
+              cleanFilters[key] = $scope.filters[key];
+            }
+          });
+
+          ApiService.getEvents(cleanFilters)
+            .then(function(events) {
+              $scope.events = events;
+              $scope.loading = false;
+            })
+            .catch(function(error) {
+              $scope.error = 'Failed to search events: ' + (error.data ? error.data.message : error.message);
+              $scope.loading = false;
+            });
+        };
+
+        // Clear filters
+        $scope.clearFilters = function() {
+          $scope.filters = {
+            q: '',
+            location: '',
+            category_id: '',
+            date_from: '',
+            date_to: '',
+            status: 'active'
+          };
+          $scope.events = [];
+        };
+
+        // Template helper functions
+        $scope.formatMoney = ApiService.formatMoney;
+        $scope.isPast = ApiService.isPast;
+        $scope.formatDateTime = ApiService.formatDateTime;
+
+        // Initialize
+        $scope.loadCategories();
+      }]);
+  </script>
+</body>
+</html>

@@ -1,0 +1,156 @@
+<div class="container">
+  <h2>Edit Event</h2>
+  
+  <div ng-if="loading" class="loading">
+    <p>Loading event data...</p>
+  </div>
+  
+  <div ng-if="error" class="alert">
+    {{ error }}
+  </div>
+  
+  <div ng-if="success" class="success">
+    <h3>Event Updated Successfully!</h3>
+    <p>Your event has been updated. You will be redirected to the dashboard shortly.</p>
+  </div>
+  
+  <div ng-if="!loading && !error && !success && event" class="edit-form">
+    <form name="editForm" ng-submit="submitEvent()" novalidate>
+      <div class="form-section">
+        <h3>Basic Information</h3>
+        
+        <div class="form-group">
+          <label for="name">Event Name *</label>
+          <input type="text" id="name" name="name" ng-model="event.name" required>
+          <span ng-if="editForm.name.$invalid && editForm.name.$touched" class="error">Event name is required</span>
+        </div>
+        
+        <div class="form-group">
+          <label for="short_description">Short Description *</label>
+          <textarea id="short_description" name="short_description" ng-model="event.short_description" required rows="3"></textarea>
+          <span ng-if="editForm.short_description.$invalid && editForm.short_description.$touched" class="error">Short description is required</span>
+        </div>
+        
+        <div class="form-group">
+          <label for="full_description">Full Description</label>
+          <textarea id="full_description" name="full_description" ng-model="event.full_description" rows="5"></textarea>
+        </div>
+        
+        <div class="form-row">
+          <div class="form-group">
+            <label for="event_date">Event Date *</label>
+            <input type="date" id="event_date" name="event_date" ng-model="event.event_date" required>
+            <span ng-if="editForm.event_date.$invalid && editForm.event_date.$touched" class="error">Event date is required</span>
+          </div>
+          
+          <div class="form-group">
+            <label for="event_time">Event Time</label>
+            <input type="time" id="event_time" name="event_time" ng-model="event.event_time">
+          </div>
+        </div>
+      </div>
+      
+      <div class="form-section">
+        <h3>Location Information</h3>
+        
+        <div class="form-group">
+          <label for="location">Location/Venue *</label>
+          <input type="text" id="location" name="location" ng-model="event.location" required>
+          <span ng-if="editForm.location.$invalid && editForm.location.$touched" class="error">Location is required</span>
+        </div>
+        
+        <div class="form-group">
+          <label for="address">Address</label>
+          <textarea id="address" name="address" ng-model="event.address" rows="2"></textarea>
+        </div>
+        
+        <div class="form-row">
+          <div class="form-group">
+            <label for="city">City</label>
+            <input type="text" id="city" name="city" ng-model="event.city">
+          </div>
+          
+          <div class="form-group">
+            <label for="state">State</label>
+            <input type="text" id="state" name="state" ng-model="event.state">
+          </div>
+          
+          <div class="form-group">
+            <label for="postcode">Postcode</label>
+            <input type="text" id="postcode" name="postcode" ng-model="event.postcode">
+          </div>
+        </div>
+      </div>
+      
+      <div class="form-section">
+        <h3>Event Details</h3>
+        
+        <div class="form-group">
+          <label for="category_id">Category *</label>
+          <select id="category_id" name="category_id" ng-model="event.category_id" required>
+            <option value="">Select a category</option>
+            <option ng-repeat="category in categories" value="{{ category.id }}">{{ category.name }}</option>
+          </select>
+          <span ng-if="editForm.category_id.$invalid && editForm.category_id.$touched" class="error">Please select a category</span>
+        </div>
+        
+        <div class="form-row">
+          <div class="form-group">
+            <label for="ticket_price">Ticket Price (AUD)</label>
+            <input type="number" id="ticket_price" name="ticket_price" ng-model="event.ticket_price" min="0" step="0.01">
+          </div>
+          
+          <div class="form-group">
+            <label for="goal_amount">Goal Amount (AUD)</label>
+            <input type="number" id="goal_amount" name="goal_amount" ng-model="event.goal_amount" min="0" step="0.01">
+          </div>
+          
+          <div class="form-group">
+            <label for="raised_amount">Raised Amount (AUD)</label>
+            <input type="number" id="raised_amount" name="raised_amount" ng-model="event.raised_amount" min="0" step="0.01">
+          </div>
+        </div>
+        
+        <div class="form-group">
+          <label for="image_url">Image URL</label>
+          <input type="url" id="image_url" name="image_url" ng-model="event.image_url">
+        </div>
+        
+        <div class="form-group">
+          <label for="status">Status</label>
+          <select id="status" name="status" ng-model="event.status">
+            <option value="active">Active</option>
+            <option value="suspended">Suspended</option>
+          </select>
+        </div>
+      </div>
+      
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary" ng-disabled="editForm.$invalid || submitting">
+          <span ng-if="submitting">Updating...</span>
+          <span ng-if="!submitting">Update Event</span>
+        </button>
+        <a href="#!/" class="btn btn-secondary">Cancel</a>
+      </div>
+    </form>
+    
+    <div class="registrations-section" ng-if="registrations.length > 0">
+      <h3>Event Registrations ({{ registrations.length }})</h3>
+      <div class="registrations-list">
+        <div ng-repeat="reg in registrations" class="registration-item">
+          <div class="reg-info">
+            <strong>{{ reg.full_name }}</strong>
+            <span class="reg-date">{{ formatDateTime(reg.registration_date, '') }}</span>
+          </div>
+          <div class="reg-details">
+            <span>{{ reg.num_tickets }} ticket(s)</span>
+            <span ng-if="reg.email">{{ reg.email }}</span>
+            <span ng-if="reg.phone">{{ reg.phone }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+

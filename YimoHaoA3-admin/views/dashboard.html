@@ -1,0 +1,39 @@
+<div class="container">
+  <h2>All Charity Events</h2>
+  
+  <div ng-if="loading" class="loading">
+    <p>Loading events...</p>
+  </div>
+  
+  <div ng-if="error" class="alert">
+    {{ error }}
+  </div>
+  
+  <div ng-if="!loading && !error" class="events-list">
+    <div ng-if="events.length === 0" class="no-events">
+      <p>No events found. <a href="#!/create">Create your first event</a>.</p>
+    </div>
+    
+    <div ng-repeat="event in events" class="event-card">
+      <div class="event-header">
+        <h3>{{ event.name }}</h3>
+        <span class="badge" ng-class="getStatusBadgeClass(event)">{{ getStatusText(event) }}</span>
+      </div>
+      
+      <div class="event-details">
+        <p><strong>Date:</strong> {{ formatDateTime(event.event_date, event.event_time) }}</p>
+        <p><strong>Location:</strong> {{ event.location }}</p>
+        <p><strong>Category:</strong> {{ event.category || 'Uncategorized' }}</p>
+        <p><strong>Price:</strong> {{ event.ticket_price > 0 ? formatMoney(event.ticket_price) : 'Free' }}</p>
+        <p><strong>Goal:</strong> {{ formatMoney(event.goal_amount) }} | <strong>Raised:</strong> {{ formatMoney(event.raised_amount) }}</p>
+      </div>
+      
+      <div class="event-actions">
+        <a href="#!/edit/{{ event.id }}" class="btn btn-edit">Edit</a>
+        <button ng-click="deleteEvent(event)" class="btn btn-delete">Delete</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+

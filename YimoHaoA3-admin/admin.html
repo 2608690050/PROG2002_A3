@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="en" ng-app="adminApp">
+<head>
+  <meta charset="UTF-8">
+  <title>Admin Dashboard - Charity Events Management</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://ajax.googleapis.com/ajax/libs/angularjs/1.8.2/angular.min.js"></script>
+  <script src="https://ajax.googleapis.com/ajax/libs/angularjs/1.8.2/angular-route.min.js"></script>
+</head>
+<body>
+  <header>
+    <h1>🛠 Charity Events - Admin Dashboard</h1>
+  </header>
+  
+  <nav>
+    <a href="#!/">Event List</a>
+    <a href="#!/create">Add New Event</a>
+    <a href="#!/categories">Manage Categories</a>
+  </nav>
+
+  <div ng-view></div>
+
+  <footer>© 2025 Charity Events Admin Portal</footer>
+
+  <script>
+    // 完全内联的管理后台AngularJS应用
+    angular.module('adminApp', ['ngRoute'])
+      .config(['$routeProvider', function($routeProvider) {
+        $routeProvider
+          .when('/', {
+            template: `
+              <div class="container">
+                <h2>All Charity Events</h2>
+                
+                <div ng-if="loading" class="loading">
+                  <p>Loading events...</p>
+                </div>
+                
+                <div ng-if="error" class="alert">
+                  {{ error }}
+                </div>
+                
+                <div ng-if="!loading && !error" class="events-list">
+                  <div ng-if="events.length === 0" class="no-events">
+                    <p>No events found. <a href="#!/create">Create your first event</a>.</p>
+                  </div>
+                  
+                  <div ng-repeat="event in events" class="event-card">
+                    <div class="event-header">
+                      <h3>{{ event.name }}</h3>
+                      <span class="badge" ng-class="getStatusBadgeClass(event)">{{ getStatusText(event) }}</span>
+                    </div>
+                    
+                    <div class="event-details">
+                      <p><strong>Date:</strong> {{ formatDateTime(event.event_date, event.event_time) }}</p>
+                      <p><strong>Location:</strong> {{ event.location }}</p>
+                      <p><strong>Category:</strong> {{ event.category || 'Uncategorized' }}</p>
+                      <p><strong>Price:</strong> {{ event.ticket_price > 0 ? formatMoney(event.ticket_price) : 'Free' }}</p>
+                      <p><strong>Goal:</strong> {{ formatMoney(event.goal_amount) }} | <strong>Raised:</strong> {{ formatMoney(event.raised_amount) }}</p>
+                    </div>
+                    
+                    <div class="event-actions">
+                      <a href="#!/edit/{{ event.id }}" class="btn btn-edit">Edit</a>
+                      <button ng-click="deleteEvent(event)" class="btn btn-delete">Delete</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `,
+            controller: 'DashboardController'
+          })
+          .when('/create', {
+            template: `
+              <div class="container">
+                <h2>Create New Event</h2>
+                
+                <div ng-if="loading" class="loading">
+                  <p>Loading categories...</p>
+                </div>
+                
+                <div ng-if="error" class="alert">
+                  {{ error }}
+                </div>
+                
+                <div ng-if="success" class="success">
+                  <h3>Event Created Successfully!</h3>
+                  <p>Your new event has been created. You will be redirected to the dashboard shortly.</p>
+                </div>
+                
+                <div ng-if="!loading && !error && !success" class="create-form">
+                  <form name="createForm" ng-submit="submitEvent()" novalidate>
+                    <div class="form-section">
+                      <h3>基本信息</h3>
+                      
+                      <div class="form-group">
+                        <label for="name">活动名称 *</label>
+                        <input type="text" id="name" name="name" ng-model="event.name" required>
+                        <span ng-if="createForm.name.$invalid && createForm.name.$touched" class="error">活动名称是必填项</span>
+                      </div>
+                      
+                      <div class="form-group">
+                        <label for="short_description">简短描述 *</label>
+                        <textarea id="short_description" name="short_description" ng-model="event.short_description" required rows="3"></textarea>
+                        <span ng-if="createForm.short_description.$invalid && createForm.short_description.$touched" class="error">简短描述是必填项</span>
+                      </div>
+                      
+                      <div class="form-group">
+                        <label for="full_description">详细描述</label>
+                        <textarea id="full_description" name="full_description" ng-model="event.full_description" rows="5"></textarea>
+                      </div>
+                      
+                      <div class="form-row">
+                        <div class="form-group">
+                          <label for="event_date">活动日期 *</label>
+                          <input type="date" id="event_date" name="event_date" ng-model="event.event_date" required>
+                          <span ng-if="createForm.event_date.$invalid && createForm.event_date.$touched" class="error">活动日期是必填项</span>
+                        </div>
+                        
+                        <div class="form-group">
+                          <label for="event_time">活动时间</label>
+                          <input type="time" id="event_time" name="event_time" ng-model="event.event_time">
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <div class="form-section">
+                      <h3>位置信息</h3>
+                      
+                      <div class="form-group">
+                        <label for="location">位置/场地 *</label>
+                        <input type="text" id="location" name="location" ng-model="event.location" required>
+                        <span ng-if="createForm.location.$invalid && createForm.location.$touched" class="error">位置是必填项</span>
+                      </div>
+                      
+                      <div class="form-group">
+                        <label for="address">地址</label>
+                        <textarea id="address" name="address" ng-model="event.address" rows="2"></textarea>
+                      </div>
+                      
+                      <div class="form-row">
+                        <div class="form-group">
+                          <label for="city">城市</label>
+                          <input type="text" id="city" name="city" ng-model="event.city">
+                        </div>
+                        
+                        <div class="form-group">
+                          <label for="state">州/省</label>
+                          <input type="text" id="state" name="state" ng-model="event.state">
+                        </div>
+                        
+                        <div class="form-group">
+                          <label for="postcode">邮编</label>
+                          <input type="text" id="postcode" name="postcode" ng-model="event.postcode">
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <div class="form-section">
+                      <h3>活动详情</h3>
+                      
+                      <div class="form-group">
+                        <label for="category_id">类别 *</label>
+                        <select id="category_id" name="category_id" ng-model="event.category_id" required>
+                          <option value="">选择类别</option>
+                          <option ng-repeat="category in categories" value="{{ category.id }}">{{ category.name }}</option>
+                        </select>
+                        <span ng-if="createForm.category_id.$invalid && createForm.category_id.$touched" class="error">请选择类别</span>
+                      </div>
+                      
+                      <div class="form-row">
+                        <div class="form-group">
+                          <label for="ticket_price">票价 (元)</label>
+                          <input type="number" id="ticket_price" name="ticket_price" ng-model="event.ticket_price" min="0" step="0.01">
+                        </div>
+                        
+                        <div class="form-group">
+                          <label for="goal_amount">目标金额 (元)</label>
+                          <input type="number" id="goal_amount" name="goal_amount" ng-model="event.goal_amount" min="0" step="0.01">
+                        </div>
+                        
+                        <div class="form-group">
+                          <label for="raised_amount">已筹金额 (元)</label>
+                          <input type="number" id="raised_amount" name="raised_amount" ng-model="event.raised_amount" min="0" step="0.01">
+                        </div>
+                      </div>
+                      
+                      <div class="form-group">
+                        <label for="image_url">图片URL</label>
+                        <input type="url" id="image_url" name="image_url" ng-model="event.image_url">
+                      </div>
+                      
+                      <div class="form-group">
+                        <label for="status">状态</label>
+                        <select id="status" name="status" ng-model="event.status">
+                          <option value="active">活跃</option>
+                          <option value="suspended">暂停</option>
+                        </select>
+                      </div>
+                    </div>
+                    
+                    <div class="form-actions">
+                      <button type="submit" class="btn btn-primary" ng-disabled="createForm.$invalid || submitting">
+                        <span ng-if="submitting">创建中...</span>
+                        <span ng-if="!submitting">创建活动</span>
+                      </button>
+                      <a href="#!/" class="btn btn-secondary">取消</a>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            `,
+            controller: 'CreateController'
+          })
+          .when('/edit/:id', {
+            template: `
+              <div class="container">
+                <h2>Edit Event</h2>
+                
+                <div ng-if="loading" class="loading">
+                  <p>正在加载活动数据...</p>
+                </div>
+                
+                <div ng-if="error" class="alert">
+                  {{ error }}
+                </div>
+                
+                <div ng-if="success" class="success">
+                  <h3>活动更新成功！</h3>
+                  <p>您的活动已更新。您将很快被重定向到管理面板。</p>
+                </div>
+                
+                <div ng-if="!loading && !error && !success && event" class="edit-form">
+                  <form name="editForm" ng-submit="submitEvent()" novalidate>
+                    <div class="form-section">
+                      <h3>基本信息</h3>
+                      
+                      <div class="form-group">
+                        <label for="name">活动名称 *</label>
+                        <input type="text" id="name" name="name" ng-model="event.name" required>
+                        <span ng-if="editForm.name.$invalid && editForm.name.$touched" class="error">活动名称是必填项</span>
+                      </div>
+                      
+                      <div class="form-group">
+                        <label for="short_description">简短描述 *</label>
+                        <textarea id="short_description" name="short_description" ng-model="event.short_description" required rows="3"></textarea>
+                        <span ng-if="editForm.short_description.$invalid && editForm.short_description.$touched" class="error">简短描述是必填项</span>
+                      </div>
+                      
+                      <div class="form-group">
+                        <label for="full_description">详细描述</label>
+                        <textarea id="full_description" name="full_description" ng-model="event.full_description" rows="5"></textarea>
+                      </div>
+                      
+                      <div class="form-row">
+                        <div class="form-group">
+                          <label for="event_date">活动日期 *</label>
+                          <input type="date" id="event_date" name="event_date" ng-model="event.event_date" required>
+                          <span ng-if="editForm.event_date.$invalid && editForm.event_date.$touched" class="error">活动日期是必填项</span>
+                        </div>
+                        
+                        <div class="form-group">
+                          <label for="event_time">活动时间</label>
+                          <input type="time" id="event_time" name="event_time" ng-model="event.event_time">
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <div class="form-section">
+                      <h3>位置信息</h3>
+                      
+                      <div class="form-group">
+                        <label for="location">位置/场地 *</label>
+                        <input type="text" id="location" name="location" ng-model="event.location" required>
+                        <span ng-if="editForm.location.$invalid && editForm.location.$touched" class="error">位置是必填项</span>
+                      </div>
+                      
+                      <div class="form-group">
+                        <label for="address">地址</label>
+                        <textarea id="address" name="address" ng-model="event.address" rows="2"></textarea>
+                      </div>
+                      
+                      <div class="form-row">
+                        <div class="form-group">
+                          <label for="city">城市</label>
+                          <input type="text" id="city" name="city" ng-model="event.city">
+                        </div>
+                        
+                        <div class="form-group">
+                          <label for="state">州/省</label>
+                          <input type="text" id="state" name="state" ng-model="event.state">
+                        </div>
+                        
+                        <div class="form-group">
+                          <label for="postcode">邮编</label>
+                          <input type="text" id="postcode" name="postcode" ng-model="event.postcode">
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <div class="form-section">
+                      <h3>活动详情</h3>
+                      
+                      <div class="form-group">
+                        <label for="category_id">类别 *</label>
+                        <select id="category_id" name="category_id" ng-model="event.category_id" required>
+                          <option value="">选择类别</option>
+                          <option ng-repeat="category in categories" value="{{ category.id }}">{{ category.name }}</option>
+                        </select>
+                        <span ng-if="editForm.category_id.$invalid && editForm.category_id.$touched" class="error">请选择类别</span>
+                      </div>
+                      
+                      <div class="form-row">
+                        <div class="form-group">
+                          <label for="ticket_price">票价 (元)</label>
+                          <input type="number" id="ticket_price" name="ticket_price" ng-model="event.ticket_price" min="0" step="0.01">
+                        </div>
+                        
+                        <div class="form-group">
+                          <label for="goal_amount">目标金额 (元)</label>
+                          <input type="number" id="goal_amount" name="goal_amount" ng-model="event.goal_amount" min="0" step="0.01">
+                        </div>
+                        
+                        <div class="form-group">
+                          <label for="raised_amount">已筹金额 (元)</label>
+                          <input type="number" id="raised_amount" name="raised_amount" ng-model="event.raised_amount" min="0" step="0.01">
+                        </div>
+                      </div>
+                      
+                      <div class="form-group">
+                        <label for="image_url">图片URL</label>
+                        <input type="url" id="image_url" name="image_url" ng-model="event.image_url">
+                      </div>
+                      
+                      <div class="form-group">
+                        <label for="status">状态</label>
+                        <select id="status" name="status" ng-model="event.status">
+                          <option value="active">活跃</option>
+                          <option value="suspended">暂停</option>
+                        </select>
+                      </div>
+                    </div>
+                    
+                    <div class="form-actions">
+                      <button type="submit" class="btn btn-primary" ng-disabled="editForm.$invalid || submitting">
+                        <span ng-if="submitting">更新中...</span>
+                        <span ng-if="!submitting">更新活动</span>
+                      </button>
+                      <a href="#!/" class="btn btn-secondary">取消</a>
+                    </div>
+                  </form>
+                  
+                  <div class="registrations-section" ng-if="registrations.length > 0">
+                    <h3>活动注册 ({{ registrations.length }})</h3>
+                    <div class="registrations-list">
+                      <div ng-repeat="reg in registrations" class="registration-item">
+                        <div class="reg-info">
+                          <strong>{{ reg.full_name }}</strong>
+                          <span class="reg-date">{{ formatDateTime(reg.registration_date, '') }}</span>
+                        </div>
+                        <div class="reg-details">
+                          <span>{{ reg.num_tickets }} 张票</span>
+                          <span ng-if="reg.email">{{ reg.email }}</span>
+                          <span ng-if="reg.phone">{{ reg.phone }}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `,
+            controller: 'EditController'
+          })
+          .when('/categories', {
+            template: `
+              <div class="container">
+                <div class="page-header">
+                  <h2>Manage Categories</h2>
+                  <a href="#!/categories/create" class="btn btn-primary">Add New Category</a>
+                </div>
+                
+                <div ng-if="loading" class="loading">
+                  <p>Loading categories...</p>
+                </div>
+                
+                <div ng-if="error" class="alert">
+                  {{ error }}
+                </div>
+                
+                <div ng-if="!loading && !error" class="categories-list">
+                  <div ng-if="categories.length === 0" class="no-categories">
+                    <p>No categories found. <a href="#!/categories/create">Create your first category</a>.</p>
+                  </div>
+                  
+                  <div ng-repeat="category in categories" class="category-card">
+                    <div class="category-header">
+                      <h3>{{ category.name }}</h3>
+                      <span class="category-id">ID: {{ category.id }}</span>
+                    </div>
+                    
+                    <div class="category-details">
+                      <p ng-if="category.description"><strong>Description:</strong> {{ category.description }}</p>
+                      <p ng-if="!category.description" class="muted">No description provided</p>
+                    </div>
+                    
+                    <div class="category-actions">
+                      <a href="#!/categories/edit/{{ category.id }}" class="btn btn-edit">Edit</a>
+                      <button ng-click="deleteCategory(category)" class="btn btn-delete">Delete</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `,
+            controller: 'CategoriesController'
+          })
+          .when('/categories/create', {
+            template: `
+              <div class="container">
+                <h2>Create New Category</h2>
+                
+                <div ng-if="error" class="alert">
+                  {{ error }}
+                </div>
+                
+                <div ng-if="success" class="success">
+                  <h3>Category Created Successfully!</h3>
+                  <p>Your new category has been created. You will be redirected to the categories list shortly.</p>
+                </div>
+                
+                <div ng-if="!success" class="create-form">
+                  <form name="createForm" ng-submit="submitCategory()" novalidate>
+                    <div class="form-section">
+                      <h3>Category Information</h3>
+                      
+                      <div class="form-group">
+                        <label for="name">Category Name *</label>
+                        <input type="text" id="name" name="name" ng-model="category.name" required>
+                        <span ng-if="createForm.name.$invalid && createForm.name.$touched" class="error">Category name is required</span>
+                      </div>
+                      
+                      <div class="form-group">
+                        <label for="description">Description</label>
+                        <textarea id="description" name="description" ng-model="category.description" rows="4" placeholder="Enter a description for this category (optional)"></textarea>
+                      </div>
+                    </div>
+                    
+                    <div class="form-actions">
+                      <button type="submit" class="btn btn-primary" ng-disabled="createForm.$invalid || submitting">
+                        <span ng-if="submitting">Creating...</span>
+                        <span ng-if="!submitting">Create Category</span>
+                      </button>
+                      <a href="#!/categories" class="btn btn-secondary">Cancel</a>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            `,
+            controller: 'CategoryCreateController'
+          })
+          .when('/categories/edit/:id', {
+            template: `
+              <div class="container">
+                <h2>Edit Category</h2>
+                
+                <div ng-if="loading" class="loading">
+                  <p>Loading category data...</p>
+                </div>
+                
+                <div ng-if="error" class="alert">
+                  {{ error }}
+                </div>
+                
+                <div ng-if="success" class="success">
+                  <h3>Category Updated Successfully!</h3>
+                  <p>Your category has been updated. You will be redirected to the categories list shortly.</p>
+                </div>
+                
+                <div ng-if="!loading && !error && !success && category" class="edit-form">
+                  <form name="editForm" ng-submit="submitCategory()" novalidate>
+                    <div class="form-section">
+                      <h3>Category Information</h3>
+                      
+                      <div class="form-group">
+                        <label for="name">Category Name *</label>
+                        <input type="text" id="name" name="name" ng-model="category.name" required>
+                        <span ng-if="editForm.name.$invalid && editForm.name.$touched" class="error">Category name is required</span>
+                      </div>
+                      
+                      <div class="form-group">
+                        <label for="description">Description</label>
+                        <textarea id="description" name="description" ng-model="category.description" rows="4" placeholder="Enter a description for this category (optional)"></textarea>
+                      </div>
+                    </div>
+                    
+                    <div class="form-actions">
+                      <button type="submit" class="btn btn-primary" ng-disabled="editForm.$invalid || submitting">
+                        <span ng-if="submitting">Updating...</span>
+                        <span ng-if="!submitting">Update Category</span>
+                      </button>
+                      <a href="#!/categories" class="btn btn-secondary">Cancel</a>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            `,
+            controller: 'CategoryEditController'
+          })
+          .otherwise({
+            redirectTo: '/'
+          });
+      }])
+      .constant('API_BASE', 'http://localhost:3000/api')
+      .service('AdminApiService', ['$http', 'API_BASE', function($http, API_BASE) {
+        
+        // Format money
+        this.formatMoney = function(amount) {
+          return new Intl.NumberFormat('en-AU', {
+            style: 'currency',
+            currency: 'AUD'
+          }).format(amount || 0);
+        };
+
+        // 检查日期是否已过
+        this.isPast = function(dateStr) {
+          const today = new Date();
+          today.setHours(0, 0, 0, 0);
+          const eventDate = new Date(dateStr);
+          return eventDate < today;
+        };
+
+        // Format date and time
+        this.formatDateTime = function(dateStr, timeStr) {
+          const dateOnly = dateStr.split('T')[0];
+          const [year, month, day] = dateOnly.split('-').map(Number);
+          const [hour, minute, second] = (timeStr || "00:00:00").split(":").map(Number);
+          const date = new Date(year, month - 1, day, hour, minute, second);
+          return date.toLocaleString('en-AU');
+        };
+
+        // 获取所有活动（管理后台用）
+        this.getAllEvents = function() {
+          return $http.get(API_BASE + '/events', { params: { status: '' } })
+            .then(function(response) {
+              return response.data.data;
+            });
+        };
+
+        // 获取单个活动（含注册信息）
+        this.getEvent = function(id) {
+          return $http.get(API_BASE + '/events/' + id)
+            .then(function(response) {
+              return response.data.data;
+            });
+        };
+
+        // 获取类别
+        this.getCategories = function() {
+          return $http.get(API_BASE + '/categories')
+            .then(function(response) {
+              return response.data.data;
+            });
+        };
+
+        // 创建新活动
+        this.createEvent = function(eventData) {
+          return $http.post(API_BASE + '/events', eventData)
+            .then(function(response) {
+              return response.data;
+            });
+        };
+
+        // 更新活动
+        this.updateEvent = function(id, eventData) {
+          return $http.put(API_BASE + '/events/' + id, eventData)
+            .then(function(response) {
+              return response.data;
+            });
+        };
+
+        // 删除活动
+        this.deleteEvent = function(id) {
+          return $http.delete(API_BASE + '/events/' + id)
+            .then(function(response) {
+              return response.data;
+            });
+        };
+
+        // Get event registrations
+        this.getEventRegistrations = function(eventId) {
+          return $http.get(API_BASE + '/register/event/' + eventId)
+            .then(function(response) {
+              return response.data.data;
+            });
+        };
+
+        // Category Management APIs
+        // Get all categories
+        this.getAllCategories = function() {
+          return $http.get(API_BASE + '/categories')
+            .then(function(response) {
+              return response.data.data;
+            });
+        };
+
+        // Get single category
+        this.getCategory = function(id) {
+          return $http.get(API_BASE + '/categories/' + id)
+            .then(function(response) {
+              return response.data.data;
+            });
+        };
+
+        // Create new category
+        this.createCategory = function(categoryData) {
+          return $http.post(API_BASE + '/categories', categoryData)
+            .then(function(response) {
+              return response.data;
+            });
+        };
+
+        // Update category
+        this.updateCategory = function(id, categoryData) {
+          return $http.put(API_BASE + '/categories/' + id, categoryData)
+            .then(function(response) {
+              return response.data;
+            });
+        };
+
+        // Delete category
+        this.deleteCategory = function(id) {
+          return $http.delete(API_BASE + '/categories/' + id)
+            .then(function(response) {
+              return response.data;
+            });
+        };
+      }])
+      .controller('DashboardController', ['$scope', 'AdminApiService', function($scope, AdminApiService) {
+        $scope.events = [];
+        $scope.loading = true;
+        $scope.error = null;
+
+        // 加载所有活动
+        $scope.loadEvents = function() {
+          $scope.loading = true;
+          $scope.error = null;
+          
+          AdminApiService.getAllEvents()
+            .then(function(events) {
+              $scope.events = events;
+              $scope.loading = false;
+            })
+            .catch(function(error) {
+              $scope.error = '加载活动失败: ' + (error.data ? error.data.message : error.message);
+              $scope.loading = false;
+            });
+        };
+
+        // 删除活动
+        $scope.deleteEvent = function(event) {
+          if (!confirm('确定要删除 "' + event.name + '" 吗？此操作无法撤销。')) {
+            return;
+          }
+
+          AdminApiService.deleteEvent(event.id)
+            .then(function(response) {
+              alert('活动删除成功');
+              $scope.loadEvents(); // 重新加载列表
+            })
+            .catch(function(error) {
+              alert('删除活动失败: ' + (error.data ? error.data.message : error.message));
+            });
+        };
+
+        // 获取状态徽章类
+        $scope.getStatusBadgeClass = function(event) {
+          if (AdminApiService.isPast(event.event_date)) {
+            return 'badge-past';
+          } else if (event.status === 'suspended') {
+            return 'badge-suspended';
+          } else {
+            return 'badge-active';
+          }
+        };
+
+        // 获取状态文本
+        $scope.getStatusText = function(event) {
+          if (AdminApiService.isPast(event.event_date)) {
+            return '已结束';
+          } else if (event.status === 'suspended') {
+            return '已暂停';
+          } else {
+            return '活跃';
+          }
+        };
+
+        // 模板辅助函数
+        $scope.formatMoney = AdminApiService.formatMoney;
+        $scope.isPast = AdminApiService.isPast;
+        $scope.formatDateTime = AdminApiService.formatDateTime;
+
+        // 初始化
+        $scope.loadEvents();
+      }])
+      .controller('CreateController', ['$scope', '$location', 'AdminApiService', function($scope, $location, AdminApiService) {
+        $scope.event = {
+          name: '',
+          short_description: '',
+          full_description: '',
+          event_date: '',
+          event_time: '',
+          location: '',
+          address: '',
+          city: '',
+          state: '',
+          postcode: '',
+          category_id: '',
+          ticket_price: 0,
+          goal_amount: 0,
+          raised_amount: 0,
+          image_url: '',
+          status: 'active'
+        };
+        $scope.categories = [];
+        $scope.loading = true;
+        $scope.submitting = false;
+        $scope.error = null;
+        $scope.success = false;
+
+        // 加载类别
+        $scope.loadCategories = function() {
+          AdminApiService.getCategories()
+            .then(function(categories) {
+              $scope.categories = categories;
+              $scope.loading = false;
+            })
+            .catch(function(error) {
+              $scope.error = '加载类别失败: ' + (error.data ? error.data.message : error.message);
+              $scope.loading = false;
+            });
+        };
+
+        // 提交活动
+        $scope.submitEvent = function() {
+          if (!$scope.createForm.$valid) {
+            $scope.error = '请正确填写所有必填字段。';
+            return;
+          }
+
+          $scope.submitting = true;
+          $scope.error = null;
+
+          AdminApiService.createEvent($scope.event)
+            .then(function(response) {
+              $scope.success = true;
+              $scope.submitting = false;
+              // 3秒后重定向到管理面板
+              setTimeout(function() {
+                $location.path('/');
+              }, 3000);
+            })
+            .catch(function(error) {
+              $scope.error = '创建活动失败: ' + (error.data ? error.data.message : error.message);
+              $scope.submitting = false;
+            });
+        };
+
+        // 模板辅助函数
+        $scope.formatMoney = AdminApiService.formatMoney;
+        $scope.isPast = AdminApiService.isPast;
+        $scope.formatDateTime = AdminApiService.formatDateTime;
+
+        // 初始化
+        $scope.loadCategories();
+      }])
+      .controller('EditController', ['$scope', '$routeParams', '$location', 'AdminApiService', function($scope, $routeParams, $location, AdminApiService) {
+        $scope.event = null;
+        $scope.categories = [];
+        $scope.registrations = [];
+        $scope.loading = true;
+        $scope.submitting = false;
+        $scope.error = null;
+        $scope.success = false;
+
+        // 加载活动数据
+        $scope.loadEvent = function() {
+          $scope.loading = true;
+          $scope.error = null;
+          
+          AdminApiService.getEvent($routeParams.id)
+            .then(function(event) {
+              $scope.event = event;
+              $scope.registrations = event.registrations || [];
+              $scope.loading = false;
+            })
+            .catch(function(error) {
+              $scope.error = '加载活动失败: ' + (error.data ? error.data.message : error.message);
+              $scope.loading = false;
+            });
+        };
+
+        // 加载类别
+        $scope.loadCategories = function() {
+          AdminApiService.getCategories()
+            .then(function(categories) {
+              $scope.categories = categories;
+            })
+            .catch(function(error) {
+              console.error('加载类别失败:', error);
+            });
+        };
+
+        // 提交更新
+        $scope.submitEvent = function() {
+          if (!$scope.editForm.$valid) {
+            $scope.error = '请正确填写所有必填字段。';
+            return;
+          }
+
+          $scope.submitting = true;
+          $scope.error = null;
+
+          AdminApiService.updateEvent($routeParams.id, $scope.event)
+            .then(function(response) {
+              $scope.success = true;
+              $scope.submitting = false;
+              // 3秒后重定向到管理面板
+              setTimeout(function() {
+                $location.path('/');
+              }, 3000);
+            })
+            .catch(function(error) {
+              $scope.error = '更新活动失败: ' + (error.data ? error.data.message : error.message);
+              $scope.submitting = false;
+            });
+        };
+
+        // 模板辅助函数
+        $scope.formatMoney = AdminApiService.formatMoney;
+        $scope.isPast = AdminApiService.isPast;
+        $scope.formatDateTime = AdminApiService.formatDateTime;
+
+        // Initialize
+        $scope.loadEvent();
+        $scope.loadCategories();
+      }])
+      .controller('CategoriesController', ['$scope', 'AdminApiService', function($scope, AdminApiService) {
+        $scope.categories = [];
+        $scope.loading = true;
+        $scope.error = null;
+
+        // Load all categories
+        $scope.loadCategories = function() {
+          $scope.loading = true;
+          $scope.error = null;
+          
+          AdminApiService.getAllCategories()
+            .then(function(categories) {
+              $scope.categories = categories;
+              $scope.loading = false;
+            })
+            .catch(function(error) {
+              $scope.error = 'Failed to load categories: ' + (error.data ? error.data.message : error.message);
+              $scope.loading = false;
+            });
+        };
+
+        // Delete category
+        $scope.deleteCategory = function(category) {
+          if (!confirm('Are you sure you want to delete "' + category.name + '"? This action cannot be undone.')) {
+            return;
+          }
+
+          AdminApiService.deleteCategory(category.id)
+            .then(function(response) {
+              alert('Category deleted successfully');
+              $scope.loadCategories(); // Reload the list
+            })
+            .catch(function(error) {
+              alert('Failed to delete category: ' + (error.data ? error.data.message : error.message));
+            });
+        };
+
+        // Initialize
+        $scope.loadCategories();
+      }])
+      .controller('CategoryCreateController', ['$scope', '$location', 'AdminApiService', function($scope, $location, AdminApiService) {
+        $scope.category = {
+          name: '',
+          description: ''
+        };
+        $scope.submitting = false;
+        $scope.error = null;
+        $scope.success = false;
+
+        // Submit new category
+        $scope.submitCategory = function() {
+          if (!$scope.category.name) {
+            $scope.error = 'Category name is required';
+            return;
+          }
+
+          $scope.submitting = true;
+          $scope.error = null;
+
+          AdminApiService.createCategory($scope.category)
+            .then(function(response) {
+              $scope.success = true;
+              $scope.submitting = false;
+              // Redirect to categories list after 2 seconds
+              setTimeout(function() {
+                $location.path('/categories');
+              }, 2000);
+            })
+            .catch(function(error) {
+              $scope.error = 'Failed to create category: ' + (error.data ? error.data.message : error.message);
+              $scope.submitting = false;
+            });
+        };
+      }])
+      .controller('CategoryEditController', ['$scope', '$routeParams', '$location', 'AdminApiService', function($scope, $routeParams, $location, AdminApiService) {
+        $scope.category = null;
+        $scope.loading = true;
+        $scope.submitting = false;
+        $scope.error = null;
+        $scope.success = false;
+
+        // Load category data
+        $scope.loadCategory = function() {
+          $scope.loading = true;
+          $scope.error = null;
+          
+          AdminApiService.getCategory($routeParams.id)
+            .then(function(category) {
+              $scope.category = category;
+              $scope.loading = false;
+            })
+            .catch(function(error) {
+              $scope.error = 'Failed to load category: ' + (error.data ? error.data.message : error.message);
+              $scope.loading = false;
+            });
+        };
+
+        // Submit updated category
+        $scope.submitCategory = function() {
+          if (!$scope.category.name) {
+            $scope.error = 'Category name is required';
+            return;
+          }
+
+          $scope.submitting = true;
+          $scope.error = null;
+
+          AdminApiService.updateCategory($routeParams.id, $scope.category)
+            .then(function(response) {
+              $scope.success = true;
+              $scope.submitting = false;
+              // Redirect to categories list after 2 seconds
+              setTimeout(function() {
+                $location.path('/categories');
+              }, 2000);
+            })
+            .catch(function(error) {
+              $scope.error = 'Failed to update category: ' + (error.data ? error.data.message : error.message);
+              $scope.submitting = false;
+            });
+        };
+
+        // Initialize
+        $scope.loadCategory();
+      }]);
+  </script>
+</body>
+</html>
+
+

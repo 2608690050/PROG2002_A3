@@ -1,0 +1,43 @@
+<div class="container">
+  <h2>Edit Category</h2>
+  
+  <div ng-if="loading" class="loading">
+    <p>Loading category data...</p>
+  </div>
+  
+  <div ng-if="error" class="alert">
+    {{ error }}
+  </div>
+  
+  <div ng-if="success" class="success">
+    <h3>Category Updated Successfully!</h3>
+    <p>Your category has been updated. You will be redirected to the categories list shortly.</p>
+  </div>
+  
+  <div ng-if="!loading && !error && !success && category" class="edit-form">
+    <form name="editForm" ng-submit="submitCategory()" novalidate>
+      <div class="form-section">
+        <h3>Category Information</h3>
+        
+        <div class="form-group">
+          <label for="name">Category Name *</label>
+          <input type="text" id="name" name="name" ng-model="category.name" required>
+          <span ng-if="editForm.name.$invalid && editForm.name.$touched" class="error">Category name is required</span>
+        </div>
+        
+        <div class="form-group">
+          <label for="description">Description</label>
+          <textarea id="description" name="description" ng-model="category.description" rows="4" placeholder="Enter a description for this category (optional)"></textarea>
+        </div>
+      </div>
+      
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary" ng-disabled="editForm.$invalid || submitting">
+          <span ng-if="submitting">Updating...</span>
+          <span ng-if="!submitting">Update Category</span>
+        </button>
+        <a href="#!/categories" class="btn btn-secondary">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
